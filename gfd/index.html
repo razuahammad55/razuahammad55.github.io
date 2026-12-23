@@ -3,36 +3,83 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>GitHub Folder Downloader</title>
-<meta name="description" content="Download any folder from a public GitHub repository as a ZIP file.">
+<title>GitHub Folder Downloader Pro</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <style>
-:root{color-scheme:dark;--bg:#0d1117;--panel:#161b22;--line:#30363d;--muted:#8b949e;--text:#e6edf3;--accent:#2f81f7;--green:#3fb950}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0,#17243a 0,transparent 55%),var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,Segoe UI,sans-serif;display:grid;place-items:center;padding:28px}
-main{width:min(100%,700px)}.card{background:rgba(22,27,34,.96);border:1px solid var(--line);border-radius:16px;padding:30px;box-shadow:0 18px 60px #0005}
-.logo{display:flex;align-items:center;gap:12px;margin-bottom:22px}.mark{width:42px;height:42px;border-radius:12px;background:#202b3b;display:grid;place-items:center;font-size:23px}
-h1{font-size:25px;letter-spacing:-.5px;margin:0} .sub{color:var(--muted);margin:6px 0 24px}
-label{display:block;font-weight:650;margin:17px 0 7px}input{width:100%;background:#0d1117;border:1px solid var(--line);border-radius:9px;padding:13px 14px;color:var(--text);font:inherit;outline:none}input:focus{border-color:var(--accent);box-shadow:0 0 0 3px #2f81f733}
-.hint{font-size:12px;color:var(--muted);margin-top:6px}.row{display:flex;gap:10px;margin-top:22px;align-items:center}button{border:0;border-radius:9px;background:var(--accent);color:white;font:650 14px system-ui;padding:12px 18px;cursor:pointer}button:disabled{opacity:.55;cursor:wait}.secondary{background:#30363d}
-#status{margin-top:20px;color:var(--muted);min-height:24px;overflow-wrap:anywhere}.bar{height:7px;background:#30363d;border-radius:20px;overflow:hidden;margin-top:10px;display:none}.bar span{height:100%;width:0;display:block;background:var(--green);transition:width .2s}
-.note{border-top:1px solid var(--line);margin-top:24px;padding-top:17px;color:var(--muted);font-size:12px}.note a{color:#79c0ff}
-@media(max-width:520px){.card{padding:22px}.row{align-items:stretch;flex-direction:column}button{width:100%}h1{font-size:22px}}
+:root{color-scheme:dark;--bg:#0d1117;--panel:#161b22;--line:#30363d;--muted:#8b949e;--text:#e6edf3;--accent:#2f81f7;--green:#3fb950;--red:#f85149}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0,#17243a 0,transparent 55%),var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,Segoe UI,sans-serif;display:grid;place-items:center;padding:24px}
+main{width:min(100%,720px)}
+.card{background:rgba(22,27,34,.96);border:1px solid var(--line);border-radius:16px;padding:28px;box-shadow:0 18px 60px #0006}
+.logo{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}
+.logo-left{display:flex;align-items:center;gap:12px}
+.mark{width:42px;height:42px;border-radius:12px;background:#202b3b;display:grid;place-items:center;font-size:22px}
+h1{font-size:22px;margin:0;letter-spacing:-.4px}
+.badge{font-size:11px;font-weight:700;padding:4px 10px;border-radius:99px;background:#1f3a2a;color:var(--green);border:1px solid #2ea04355}
+label{display:block;font-weight:600;margin:15px 0 6px;font-size:14px}
+input{width:100%;background:#0d1117;border:1px solid var(--line);border-radius:9px;padding:12px 14px;color:var(--text);font:inherit;outline:none}
+input:focus{border-color:var(--accent);box-shadow:0 0 0 3px #2f81f733}
+.hint{font-size:12px;color:var(--muted);margin-top:5px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.row{display:flex;gap:10px;margin-top:20px;align-items:center}
+button{border:0;border-radius:9px;background:var(--accent);color:#fff;font:650 14px system-ui;padding:12px 18px;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}
+.secondary{background:#30363d}
+#status{margin-top:18px;color:var(--muted);min-height:22px;font-size:14px;overflow-wrap:anywhere}
+#status.err{color:var(--red)}
+#status.ok{color:var(--green)}
+.bar{height:7px;background:#30363d;border-radius:20px;overflow:hidden;margin-top:10px;display:none}
+.bar span{height:100%;width:0;display:block;background:var(--green);transition:width .18s}
+details{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer;font-size:13px;color:#79c0ff;font-weight:600}
+@media(max-width:560px){.grid{grid-template-columns:1fr}.row{flex-direction:column;align-items:stretch}button{width:100%}}
 </style>
 </head>
 <body>
-<main><section class="card">
-  <div class="logo"><div class="mark">📁</div><div><h1>GitHub Folder Downloader</h1><div class="hint">Download a folder as a ZIP — no Git required.</div></div></div>
-  <p class="sub">Paste the URL of a folder inside a <strong>public</strong> GitHub repository.</p>
-  <label for="downloadName">Download folder name</label>
-  <input id="downloadName" type="text" value="bluebird-booking" placeholder="bluebird-booking" autocomplete="off">
-  <div class="hint">All downloaded files will be placed inside this folder, and the ZIP will use the same name.</div>
-  <label for="folderUrl">GitHub folder URL</label>
-  <input id="folderUrl" type="url" placeholder="https://github.com/owner/repo/tree/main/path/to/folder" autocomplete="url">
-  <div class="hint">Example: https://github.com/octocat/Hello-World/tree/main/docs</div>
-  <div class="row"><button id="downloadBtn">Download folder ZIP</button><button id="clearBtn" class="secondary" type="button">Clear</button></div>
-  <div id="status" role="status" aria-live="polite"></div><div class="bar" id="bar"><span id="barFill"></span></div>
-  <div class="note">Works with public repositories. Files are fetched directly from GitHub and zipped in your browser. No repository contents are uploaded to this website. If the GitHub API rate limit is reached, the downloader automatically falls back to downloading the repository archive and extracting only your selected folder. Very large repositories may use more browser memory.</div>
-</section></main>
+<main>
+  <section class="card">
+    <div class="logo">
+      <div class="logo-left">
+        <div class="mark">📦</div>
+        <div>
+          <h1>GitHub Folder Downloader Pro</h1>
+          <div class="hint">Fast, CDN-first ZIP downloads &amp; optional token support.</div>
+        </div>
+      </div>
+      <span class="badge" id="rateBadge">Ready</span>
+    </div>
+
+    <div class="grid">
+      <div>
+        <label for="downloadName">ZIP / Folder name</label>
+        <input id="downloadName" type="text" placeholder="bluebird-booking" autocomplete="off">
+      </div>
+      <div>
+        <label for="concurrency">Parallel downloads</label>
+        <input id="concurrency" type="number" min="1" max="20" value="10">
+      </div>
+    </div>
+
+    <label for="folderUrl">GitHub folder URL</label>
+    <input id="folderUrl" type="url" placeholder="https://github.com/owner/repo/tree/main/path/to/folder" autocomplete="url">
+
+    <details>
+      <summary>⚡ Remove Rate Limits (Optional GitHub Token)</summary>
+      <label for="token">GitHub Personal Access Token (saved locally in browser)</label>
+      <input id="token" type="password" placeholder="ghp_... (optional — boosts API from 60 to 5,000 req/hr)" autocomplete="off">
+      <div class="hint">Stored only in your browser's localStorage.</div>
+    </details>
+
+    <div class="row">
+      <button id="downloadBtn">Download Folder ZIP</button>
+      <button id="clearBtn" class="secondary" type="button">Clear</button>
+    </div>
+
+    <div id="status" role="status" aria-live="polite"></div>
+    <div class="bar" id="bar"><span id="barFill"></span></div>
+  </section>
+</main>
+
 <script>
 // ===================== USER CONFIGURATION =====================
 // Change these two values to set the default download folder name
@@ -42,138 +89,143 @@ const DEFAULT_GITHUB_FOLDER_URL = 'https://github.com/razuahammad55/Simple-Booki
 // =============================================================
 
 const $ = id => document.getElementById(id);
-$('downloadName').value = DEFAULT_DOWNLOAD_NAME;
-$('folderUrl').value = DEFAULT_GITHUB_FOLDER_URL;
-const statusEl = $('status'), bar = $('bar'), barFill = $('barFill'), button = $('downloadBtn');
+const statusEl = $('status'), bar = $('bar'), barFill = $('barFill'), btn = $('downloadBtn'), rateBadge = $('rateBadge');
 
-function setStatus(message, percent=null) {
-  statusEl.textContent = message;
+$('downloadName').value = localStorage.getItem('gh_dl_name') || DEFAULT_DOWNLOAD_NAME;
+$('folderUrl').value = DEFAULT_GITHUB_FOLDER_URL;
+$('token').value = localStorage.getItem('gh_dl_token') || '';
+
+$('token').addEventListener('input', e => localStorage.setItem('gh_dl_token', e.target.value.trim()));
+$('downloadName').addEventListener('input', e => localStorage.setItem('gh_dl_name', e.target.value.trim()));
+
+function setStatus(msg, percent = null, type = '') {
+  statusEl.textContent = msg;
+  statusEl.className = type;
   if (percent === null) bar.style.display = 'none';
-  else { bar.style.display = 'block'; barFill.style.width = `${percent}%`; }
+  else { bar.style.display = 'block'; barFill.style.width = `${Math.min(100, Math.max(0, percent))}%`; }
 }
+
 function parseFolderUrl(input) {
   let url;
-  try { url = new URL(input.trim()); } catch { throw new Error('Please enter a valid GitHub folder URL.'); }
-  if (url.hostname !== 'github.com') throw new Error('Please use a github.com URL.');
+  try { url = new URL(input.trim()); } catch { throw new Error('Enter a valid GitHub folder URL.'); }
+  if (url.hostname !== 'github.com') throw new Error('URL must be from github.com.');
   const parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
-  if (parts.length < 4 || !['tree','blob'].includes(parts[2])) {
-    throw new Error('Use a folder URL in this format: github.com/owner/repo/tree/branch/folder');
+  if (parts.length < 4 || parts[2] !== 'tree') {
+    throw new Error('Use format: github.com/owner/repo/tree/branch/folder');
   }
-  if (parts[2] !== 'tree') throw new Error('That URL points to a file. Please open the folder and copy its URL.');
-  return { owner:parts[0], repo:parts[1].replace(/\.git$/,''), branch:parts[3], folder:parts.slice(4).join('/') };
+  return {
+    owner: parts[0],
+    repo: parts[1].replace(/\.git$/, ''),
+    branch: parts[3],
+    folder: parts.slice(4).join('/')
+  };
 }
+
+function getHeaders() {
+  const h = { Accept: 'application/vnd.github+json' };
+  const t = $('token').value.trim();
+  if (t) h.Authorization = `Bearer ${t}`;
+  return h;
+}
+
 async function fetchJson(url) {
-  const response = await fetch(url, {headers:{Accept:'application/vnd.github+json'}});
-  if (!response.ok) {
-    if (response.status === 404) throw new Error('Repository, branch, or folder not found. Check the URL and make sure the repository is public.');
-    if (response.status === 403) throw new Error('GitHub API rate limit reached. Please wait a while and try again.');
-    throw new Error(`GitHub returned an error (${response.status}).`);
+  const res = await fetch(url, { headers: getHeaders() });
+  const rem = res.headers.get('x-ratelimit-remaining');
+  const lim = res.headers.get('x-ratelimit-limit');
+  if (rem !== null && lim !== null) rateBadge.textContent = `API: ${rem}/${lim}`;
+  if (!res.ok) {
+    if (res.status === 404) throw new Error('Repo, branch, or folder not found (must be public unless using a token).');
+    if (res.status === 403) throw new Error('GitHub API limit reached. Add a GitHub token below for 5,000 req/hr.');
+    throw new Error(`GitHub API error (${res.status}).`);
   }
-  return response.json();
+  return res.json();
 }
+
+async function fetchFileWithRetry(owner, repo, branch, path, retries = 2) {
+  const encodedPath = path.split('/').map(encodeURIComponent).join('/');
+  const encodedBranch = branch.split('/').map(encodeURIComponent).join('/');
+  const urls = [
+    `https://cdn.jsdelivr.net/gh/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}@${encodedBranch}/${encodedPath}`,
+    `https://raw.githubusercontent.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${encodedBranch}/${encodedPath}`
+  ];
+  for (let i = 0; i <= retries; i++) {
+    for (const u of urls) {
+      try {
+        const res = await fetch(u);
+        if (res.ok) return await res.arrayBuffer();
+      } catch {}
+    }
+    await new Promise(r => setTimeout(r, 300 * (i + 1)));
+  }
+  throw new Error(`Failed to download: ${path}`);
+}
+
 async function downloadFolder() {
-  button.disabled = true; barFill.style.width = '0%';
+  btn.disabled = true;
   try {
-    if (!window.JSZip) throw new Error('The ZIP library could not load. Refresh the page and try again.');
-    const {owner,repo,branch,folder} = parseFolderUrl($('folderUrl').value);
-    const downloadName = $('downloadName').value.trim();
-    if (!downloadName) throw new Error('Please enter a name for the downloaded folder and ZIP file.');
-    if (/[\\\\/:*?"<>|]/.test(downloadName)) throw new Error('Please use a folder name without \\/ : * ? " < > or | characters.');
-    setStatus('Reading repository file list…', 5);
-    const treeUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/trees/${branch.split('/').map(encodeURIComponent).join('%2F')}?recursive=1`;
-    const prefix = folder ? folder.replace(/\/+$/,'') + '/' : '';
+    if (!window.JSZip) throw new Error('JSZip failed to load. Check your internet connection.');
+    const { owner, repo, branch, folder } = parseFolderUrl($('folderUrl').value);
+    const downloadName = $('downloadName').value.trim() || DEFAULT_DOWNLOAD_NAME;
+    if (/[\\/:*?"<>|]/.test(downloadName)) throw new Error('Remove invalid characters (\\ / : * ? " < > |) from folder name.');
+    const concurrency = Math.max(1, Math.min(20, parseInt($('concurrency').value, 10) || 10));
+
+    setStatus('Reading repository tree…', 5);
+    const treeUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/trees/${encodeURIComponent(branch)}?recursive=1`;
+    const treeData = await fetchJson(treeUrl);
+    if (treeData.truncated) throw new Error('Repo is too large for a single API tree listing.');
+
+    const prefix = folder ? folder.replace(/\/+$/, '') + '/' : '';
+    const files = treeData.tree.filter(item => item.type === 'blob' && item.path.startsWith(prefix));
+    if (!files.length) throw new Error('No files found in that folder.');
+
     const zip = new JSZip();
-    let completed = 0;
-    let fileCount = 0;
-    let treeData = null;
+    let done = 0;
+    setStatus(`Found ${files.length} files. Downloading via CDN…`, 10);
 
-    // Use the GitHub API first. If its unauthenticated rate limit is reached,
-    // fall back to GitHub's codeload archive endpoint (no API call required).
-    try {
-      treeData = await fetchJson(treeUrl);
-    } catch (apiError) {
-      if (!String(apiError.message).includes('rate limit')) throw apiError;
-
-      setStatus('API limit reached. Using GitHub archive download instead…', 8);
-      const archiveUrl = `https://codeload.github.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/zip/refs/heads/${branch.split('/').map(encodeURIComponent).join('/')}`;
-      const archiveResponse = await fetch(archiveUrl);
-      if (!archiveResponse.ok) {
-        throw new Error('GitHub API limit reached, and the repository archive could not be downloaded. Please try again later.');
+    for (let i = 0; i < files.length; i += concurrency) {
+      const batch = files.slice(i, i + concurrency);
+      const results = await Promise.all(batch.map(async file => ({
+        file,
+        data: await fetchFileWithRetry(owner, repo, branch, file.path)
+      })));
+      for (const { file, data } of results) {
+        const rel = folder ? file.path.slice(prefix.length) : file.path;
+        if (rel) zip.file(`${downloadName}/${rel}`, data);
       }
-      setStatus('Extracting repository archive and selecting your folder…', 25);
-      const archive = await JSZip.loadAsync(await archiveResponse.arrayBuffer());
-      const archiveFiles = Object.values(archive.files).filter(item => !item.dir);
-      const selectedFiles = archiveFiles.map(item => {
-        const parts = item.name.split('/');
-        return { item, repoPath: parts.slice(1).join('/') };
-      }).filter(entry => entry.repoPath && entry.repoPath.startsWith(prefix));
-
-      if (!selectedFiles.length) {
-        throw new Error('No files found in that folder. Check the folder URL and branch name.');
-      }
-
-      fileCount = selectedFiles.length;
-      for (const entry of selectedFiles) {
-        const relativePath = folder ? entry.repoPath.slice(prefix.length) : entry.repoPath;
-        if (relativePath) {
-          const data = await entry.item.async('arraybuffer');
-          zip.file(`${downloadName}/${relativePath}`, data);
-        }
-        completed++;
-        if (completed % 10 === 0 || completed === fileCount) {
-          setStatus(`Extracting selected files: ${completed} of ${fileCount}`, 25 + Math.round(completed/fileCount*55));
-        }
-      }
+      done += results.length;
+      setStatus(`Downloading: ${done} / ${files.length}`, 10 + Math.round((done / files.length) * 70));
     }
 
-    if (treeData) {
-      if (treeData.truncated) throw new Error('This repository is too large for GitHub’s recursive file listing. Try a smaller repository or folder.');
-      const files = treeData.tree.filter(item => item.type === 'blob' && item.path.startsWith(prefix));
-      if (!files.length) throw new Error('No files found in that folder. Check that the URL points to a folder containing files.');
-      fileCount = files.length;
-      setStatus(`Found ${files.length} files. Preparing ZIP…`, 8);
-      const branchPath = branch.split('/').map(encodeURIComponent).join('/');
-      const concurrency = 6;
-      for (let i=0; i<files.length; i+=concurrency) {
-        const batch = files.slice(i,i+concurrency);
-        const results = await Promise.all(batch.map(async file => {
-          const rawUrl = `https://raw.githubusercontent.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${branchPath}/${file.path.split('/').map(encodeURIComponent).join('/')}`;
-          const response = await fetch(rawUrl);
-          if (!response.ok) throw new Error(`Could not download: ${file.path}`);
-          return {file, data:await response.arrayBuffer()};
-        }));
-        for (const result of results) {
-          const relativePath = folder ? result.file.path.slice(prefix.length) : result.file.path;
-          if (relativePath) zip.file(`${downloadName}/${relativePath}`, result.data);
-        }
-        completed += results.length;
-        setStatus(`Downloading files: ${completed} of ${fileCount}`, 8 + Math.round(completed/fileCount*72));
-      }
-    }
-    setStatus('Creating ZIP file…', 85);
-    const blob = await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:5}}, meta => {
-      setStatus(`Creating ZIP file… ${Math.round(meta.percent)}%`, 85 + Math.round(meta.percent*.15));
-    });
-    const link = document.createElement('a');
-    const objectUrl = URL.createObjectURL(blob);
-    link.href = objectUrl;
-    const safeName = downloadName.replace(/[^\w.-]+/g,'-');
-    link.download = `${safeName}.zip`;
-    document.body.appendChild(link); link.click(); link.remove();
-    setTimeout(() => URL.revokeObjectURL(objectUrl), 30000);
-    setStatus(`Done! ${fileCount} files added to ${safeName}.zip`, 100);
-  } catch (error) {
-    setStatus(error.message || 'Something went wrong.');
-  } finally { button.disabled = false; }
+    setStatus('Creating ZIP…', 82);
+    const blob = await zip.generateAsync(
+      { type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 5 } },
+      meta => setStatus(`Creating ZIP… ${Math.round(meta.percent)}%`, 82 + Math.round(meta.percent * 0.18))
+    );
+
+    const safeName = downloadName.replace(/[^\w.-]+/g, '-');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${safeName}.zip`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+
+    setStatus(`Done! ${files.length} files saved to ${safeName}.zip`, 100, 'ok');
+  } catch (err) {
+    setStatus(err.message || 'Download failed.', null, 'err');
+  } finally {
+    btn.disabled = false;
+  }
 }
-button.addEventListener('click', downloadFolder);
+
+btn.addEventListener('click', downloadFolder);
 $('clearBtn').addEventListener('click', () => {
   $('folderUrl').value = DEFAULT_GITHUB_FOLDER_URL;
   $('downloadName').value = DEFAULT_DOWNLOAD_NAME;
+  localStorage.removeItem('gh_dl_name');
   setStatus('');
   $('folderUrl').focus();
 });
-$('folderUrl').addEventListener('keydown', e => { if(e.key==='Enter') downloadFolder(); });
+$('folderUrl').addEventListener('keydown', e => { if (e.key === 'Enter') downloadFolder(); });
 </script>
 </body>
 </html>
