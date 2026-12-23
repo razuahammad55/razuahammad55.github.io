@@ -31,7 +31,7 @@ label{display:block;font-weight:650;margin:17px 0 7px}input{width:100%;backgroun
   <div class="hint">Example: https://github.com/octocat/Hello-World/tree/main/docs</div>
   <div class="row"><button id="downloadBtn">Download folder ZIP</button><button id="clearBtn" class="secondary" type="button">Clear</button></div>
   <div id="status" role="status" aria-live="polite"></div><div class="bar" id="bar"><span id="barFill"></span></div>
-  <div class="note">Works with public repositories. Files are fetched directly from GitHub and zipped in your browser. No repository contents are uploaded to this website. Very large folders may be limited by your browser's memory and GitHub's API limits.</div>
+  <div class="note">Works with public repositories. Files are fetched directly from GitHub and zipped in your browser. No repository contents are uploaded to this website. If the GitHub API rate limit is reached, the downloader automatically falls back to downloading the repository archive and extracting only your selected folder. Very large repositories may use more browser memory.</div>
 </section></main>
 <script>
 // ===================== USER CONFIGURATION =====================
@@ -81,30 +81,74 @@ async function downloadFolder() {
     if (/[\\\\/:*?"<>|]/.test(downloadName)) throw new Error('Please use a folder name without \\/ : * ? " < > or | characters.');
     setStatus('Reading repository file list…', 5);
     const treeUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/trees/${branch.split('/').map(encodeURIComponent).join('%2F')}?recursive=1`;
-    const treeData = await fetchJson(treeUrl);
-    if (treeData.truncated) throw new Error('This repository is too large for GitHub’s recursive file listing. Try a smaller repository or folder.');
     const prefix = folder ? folder.replace(/\/+$/,'') + '/' : '';
-    const files = treeData.tree.filter(item => item.type === 'blob' && item.path.startsWith(prefix));
-    if (!files.length) throw new Error('No files found in that folder. Check that the URL points to a folder containing files.');
     const zip = new JSZip();
     let completed = 0;
-    setStatus(`Found ${files.length} files. Preparing ZIP…`, 8);
-    const branchPath = branch.split('/').map(encodeURIComponent).join('/');
-    const concurrency = 6;
-    for (let i=0; i<files.length; i+=concurrency) {
-      const batch = files.slice(i,i+concurrency);
-      const results = await Promise.all(batch.map(async file => {
-        const rawUrl = `https://raw.githubusercontent.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${branchPath}/${file.path.split('/').map(encodeURIComponent).join('/')}`;
-        const response = await fetch(rawUrl);
-        if (!response.ok) throw new Error(`Could not download: ${file.path}`);
-        return {file, data:await response.arrayBuffer()};
-      }));
-      for (const result of results) {
-        const relativePath = folder ? result.file.path.slice(prefix.length) : result.file.path;
-        if (relativePath) zip.file(`${downloadName}/${relativePath}`, result.data);
+    let fileCount = 0;
+    let treeData = null;
+
+    // Use the GitHub API first. If its unauthenticated rate limit is reached,
+    // fall back to GitHub's codeload archive endpoint (no API call required).
+    try {
+      treeData = await fetchJson(treeUrl);
+    } catch (apiError) {
+      if (!String(apiError.message).includes('rate limit')) throw apiError;
+
+      setStatus('API limit reached. Using GitHub archive download instead…', 8);
+      const archiveUrl = `https://codeload.github.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/zip/refs/heads/${branch.split('/').map(encodeURIComponent).join('/')}`;
+      const archiveResponse = await fetch(archiveUrl);
+      if (!archiveResponse.ok) {
+        throw new Error('GitHub API limit reached, and the repository archive could not be downloaded. Please try again later.');
       }
-      completed += results.length;
-      setStatus(`Downloading files: ${completed} of ${files.length}`, 8 + Math.round(completed/files.length*72));
+      setStatus('Extracting repository archive and selecting your folder…', 25);
+      const archive = await JSZip.loadAsync(await archiveResponse.arrayBuffer());
+      const archiveFiles = Object.values(archive.files).filter(item => !item.dir);
+      const selectedFiles = archiveFiles.map(item => {
+        const parts = item.name.split('/');
+        return { item, repoPath: parts.slice(1).join('/') };
+      }).filter(entry => entry.repoPath && entry.repoPath.startsWith(prefix));
+
+      if (!selectedFiles.length) {
+        throw new Error('No files found in that folder. Check the folder URL and branch name.');
+      }
+
+      fileCount = selectedFiles.length;
+      for (const entry of selectedFiles) {
+        const relativePath = folder ? entry.repoPath.slice(prefix.length) : entry.repoPath;
+        if (relativePath) {
+          const data = await entry.item.async('arraybuffer');
+          zip.file(`${downloadName}/${relativePath}`, data);
+        }
+        completed++;
+        if (completed % 10 === 0 || completed === fileCount) {
+          setStatus(`Extracting selected files: ${completed} of ${fileCount}`, 25 + Math.round(completed/fileCount*55));
+        }
+      }
+    }
+
+    if (treeData) {
+      if (treeData.truncated) throw new Error('This repository is too large for GitHub’s recursive file listing. Try a smaller repository or folder.');
+      const files = treeData.tree.filter(item => item.type === 'blob' && item.path.startsWith(prefix));
+      if (!files.length) throw new Error('No files found in that folder. Check that the URL points to a folder containing files.');
+      fileCount = files.length;
+      setStatus(`Found ${files.length} files. Preparing ZIP…`, 8);
+      const branchPath = branch.split('/').map(encodeURIComponent).join('/');
+      const concurrency = 6;
+      for (let i=0; i<files.length; i+=concurrency) {
+        const batch = files.slice(i,i+concurrency);
+        const results = await Promise.all(batch.map(async file => {
+          const rawUrl = `https://raw.githubusercontent.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${branchPath}/${file.path.split('/').map(encodeURIComponent).join('/')}`;
+          const response = await fetch(rawUrl);
+          if (!response.ok) throw new Error(`Could not download: ${file.path}`);
+          return {file, data:await response.arrayBuffer()};
+        }));
+        for (const result of results) {
+          const relativePath = folder ? result.file.path.slice(prefix.length) : result.file.path;
+          if (relativePath) zip.file(`${downloadName}/${relativePath}`, result.data);
+        }
+        completed += results.length;
+        setStatus(`Downloading files: ${completed} of ${fileCount}`, 8 + Math.round(completed/fileCount*72));
+      }
     }
     setStatus('Creating ZIP file…', 85);
     const blob = await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:5}}, meta => {
@@ -117,7 +161,7 @@ async function downloadFolder() {
     link.download = `${safeName}.zip`;
     document.body.appendChild(link); link.click(); link.remove();
     setTimeout(() => URL.revokeObjectURL(objectUrl), 30000);
-    setStatus(`Done! ${files.length} files added to ${safeName}.zip`, 100);
+    setStatus(`Done! ${fileCount} files added to ${safeName}.zip`, 100);
   } catch (error) {
     setStatus(error.message || 'Something went wrong.');
   } finally { button.disabled = false; }
