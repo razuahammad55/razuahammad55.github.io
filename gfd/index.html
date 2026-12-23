@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>GitHub Folder Downloader Pro</title>
+<title>GitHub Folder Downloader</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <style>
 :root{color-scheme:dark;--bg:#0d1117;--panel:#161b22;--line:#30363d;--muted:#8b949e;--text:#e6edf3;--accent:#2f81f7;--green:#3fb950;--red:#f85149}
@@ -15,12 +15,11 @@ main{width:min(100%,720px)}
 .logo-left{display:flex;align-items:center;gap:12px}
 .mark{width:42px;height:42px;border-radius:12px;background:#202b3b;display:grid;place-items:center;font-size:22px}
 h1{font-size:22px;margin:0;letter-spacing:-.4px}
-.badge{font-size:11px;font-weight:700;padding:4px 10px;border-radius:99px;background:#1f3a2a;color:var(--green);border:1px solid #2ea04355}
+.badge{font-size:11px;font-weight:700;padding:4px 10px;border-radius:99px;background:#1f3a2a;color:var(--green);border:1px solid #2ea04355;white-space:nowrap}
 label{display:block;font-weight:600;margin:15px 0 6px;font-size:14px}
 input{width:100%;background:#0d1117;border:1px solid var(--line);border-radius:9px;padding:12px 14px;color:var(--text);font:inherit;outline:none}
 input:focus{border-color:var(--accent);box-shadow:0 0 0 3px #2f81f733}
 .hint{font-size:12px;color:var(--muted);margin-top:5px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .row{display:flex;gap:10px;margin-top:20px;align-items:center}
 button{border:0;border-radius:9px;background:var(--accent);color:#fff;font:650 14px system-ui;padding:12px 18px;cursor:pointer}
 button:disabled{opacity:.55;cursor:wait}
@@ -32,7 +31,7 @@ button:disabled{opacity:.55;cursor:wait}
 .bar span{height:100%;width:0;display:block;background:var(--green);transition:width .18s}
 details{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
 summary{cursor:pointer;font-size:13px;color:#79c0ff;font-weight:600}
-@media(max-width:560px){.grid{grid-template-columns:1fr}.row{flex-direction:column;align-items:stretch}button{width:100%}}
+@media(max-width:560px){.row{flex-direction:column;align-items:stretch}button{width:100%}}
 </style>
 </head>
 <body>
@@ -42,32 +41,24 @@ summary{cursor:pointer;font-size:13px;color:#79c0ff;font-weight:600}
       <div class="logo-left">
         <div class="mark">📦</div>
         <div>
-          <h1>GitHub Folder Downloader Pro</h1>
-          <div class="hint">Fast, CDN-first ZIP downloads &amp; optional token support.</div>
+          <h1>GitHub Folder Downloader</h1>
+          <div class="hint">Authenticated GitHub API ZIP downloader (no CDN cache).</div>
         </div>
       </div>
       <span class="badge" id="rateBadge">Ready</span>
     </div>
 
-    <div class="grid">
-      <div>
-        <label for="downloadName">ZIP / Folder name</label>
-        <input id="downloadName" type="text" placeholder="bluebird-booking" autocomplete="off">
-      </div>
-      <div>
-        <label for="concurrency">Parallel downloads</label>
-        <input id="concurrency" type="number" min="1" max="20" value="10">
-      </div>
-    </div>
+    <label for="downloadName">ZIP / Folder name</label>
+    <input id="downloadName" type="text" placeholder="bluebird-booking" autocomplete="off">
 
     <label for="folderUrl">GitHub folder URL</label>
     <input id="folderUrl" type="url" placeholder="https://github.com/owner/repo/tree/main/path/to/folder" autocomplete="url">
 
-    <details>
-      <summary>⚡ Remove Rate Limits (Optional GitHub Token)</summary>
-      <label for="token">GitHub Personal Access Token (saved locally in browser)</label>
-      <input id="token" type="password" placeholder="ghp_... (optional — boosts API from 60 to 5,000 req/hr)" autocomplete="off">
-      <div class="hint">Stored only in your browser's localStorage.</div>
+    <details open>
+      <summary>🔑 GitHub Personal Access Token</summary>
+      <label for="token">Token (saved locally in browser)</label>
+      <input id="token" type="password" placeholder="ghp_... or github_pat_..." autocomplete="off">
+      <div class="hint">Stored only in your browser's localStorage. Used for branch lookup, tree listing, and blob downloads.</div>
     </details>
 
     <div class="row">
@@ -88,6 +79,7 @@ const DEFAULT_DOWNLOAD_NAME = 'bluebird-booking';
 const DEFAULT_GITHUB_FOLDER_URL = 'https://github.com/razuahammad55/Simple-Booking-Calendar/tree/main/Milestone-2';
 // =============================================================
 
+const CONCURRENCY = 10;
 const $ = id => document.getElementById(id);
 const statusEl = $('status'), bar = $('bar'), barFill = $('barFill'), btn = $('downloadBtn'), rateBadge = $('rateBadge');
 
@@ -121,72 +113,97 @@ function parseFolderUrl(input) {
   };
 }
 
-function getHeaders() {
-  const h = { Accept: 'application/vnd.github+json' };
-  const t = $('token').value.trim();
-  if (t) h.Authorization = `Bearer ${t}`;
-  return h;
+function getAuthHeaders(accept = 'application/vnd.github+json') {
+  const token = $('token').value.trim();
+  if (!token) throw new Error('Please enter a GitHub Personal Access Token first.');
+  return {
+    Accept: accept,
+    Authorization: `Bearer ${token}`
+  };
 }
 
-async function fetchJson(url) {
-  const res = await fetch(url, { headers: getHeaders() });
+function updateRateBadge(res) {
   const rem = res.headers.get('x-ratelimit-remaining');
   const lim = res.headers.get('x-ratelimit-limit');
   if (rem !== null && lim !== null) rateBadge.textContent = `API: ${rem}/${lim}`;
-  if (!res.ok) {
-    if (res.status === 404) throw new Error('Repo, branch, or folder not found (must be public unless using a token).');
-    if (res.status === 403) throw new Error('GitHub API limit reached. Add a GitHub token below for 5,000 req/hr.');
-    throw new Error(`GitHub API error (${res.status}).`);
-  }
-  return res.json();
 }
 
-async function fetchFileWithRetry(owner, repo, branch, path, retries = 2) {
-  const encodedPath = path.split('/').map(encodeURIComponent).join('/');
-  const encodedBranch = branch.split('/').map(encodeURIComponent).join('/');
-  const urls = [
-    `https://cdn.jsdelivr.net/gh/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}@${encodedBranch}/${encodedPath}`,
-    `https://raw.githubusercontent.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${encodedBranch}/${encodedPath}`
-  ];
-  for (let i = 0; i <= retries; i++) {
-    for (const u of urls) {
-      try {
-        const res = await fetch(u);
-        if (res.ok) return await res.arrayBuffer();
-      } catch {}
-    }
-    await new Promise(r => setTimeout(r, 300 * (i + 1)));
+async function apiFetch(url, accept = 'application/vnd.github+json') {
+  const res = await fetch(url, {
+    headers: getAuthHeaders(accept),
+    cache: 'no-store'
+  });
+  updateRateBadge(res);
+  if (!res.ok) {
+    if (res.status === 401) throw new Error('Invalid or expired GitHub token.');
+    if (res.status === 404) throw new Error('Repo, branch, or folder not found (check token access).');
+    if (res.status === 403) throw new Error('GitHub API forbidden or rate limit reached.');
+    throw new Error(`GitHub API error (${res.status}).`);
   }
-  throw new Error(`Failed to download: ${path}`);
+  return res;
+}
+
+async function fetchLatestCommitSha(owner, repo, branch) {
+  const branchPath = branch.split('/').map(encodeURIComponent).join('/');
+  const res = await apiFetch(
+    `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/branches/${branchPath}`
+  );
+  const data = await res.json();
+  if (!data.commit?.sha) throw new Error('Could not resolve latest commit SHA for branch.');
+  return data.commit.sha;
+}
+
+async function fetchBlobBySha(owner, repo, file, retries = 2) {
+  const url = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/blobs/${encodeURIComponent(file.sha)}`;
+  let lastError;
+  for (let i = 0; i <= retries; i++) {
+    try {
+      const res = await apiFetch(url, 'application/vnd.github.raw+json');
+      return await res.arrayBuffer();
+    } catch (err) {
+      lastError = err;
+      if (err.message.includes('Invalid or expired')) throw err;
+      await new Promise(r => setTimeout(r, 300 * (i + 1)));
+    }
+  }
+  throw lastError || new Error(`Failed to download: ${file.path}`);
 }
 
 async function downloadFolder() {
   btn.disabled = true;
   try {
     if (!window.JSZip) throw new Error('JSZip failed to load. Check your internet connection.');
+    getAuthHeaders();
+
     const { owner, repo, branch, folder } = parseFolderUrl($('folderUrl').value);
     const downloadName = $('downloadName').value.trim() || DEFAULT_DOWNLOAD_NAME;
-    if (/[\\/:*?"<>|]/.test(downloadName)) throw new Error('Remove invalid characters (\\ / : * ? " < > |) from folder name.');
-    const concurrency = Math.max(1, Math.min(20, parseInt($('concurrency').value, 10) || 10));
+    if (/[\\/:*?"<>|]/.test(downloadName)) {
+      throw new Error('Remove invalid characters (\\ / : * ? " < > |) from folder name.');
+    }
 
-    setStatus('Reading repository tree…', 5);
-    const treeUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/trees/${encodeURIComponent(branch)}?recursive=1`;
-    const treeData = await fetchJson(treeUrl);
-    if (treeData.truncated) throw new Error('Repo is too large for a single API tree listing.');
+    setStatus('Resolving latest commit SHA…', 3);
+    const commitSha = await fetchLatestCommitSha(owner, repo, branch);
+
+    setStatus('Reading repository tree…', 6);
+    const treeRes = await apiFetch(
+      `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/trees/${encodeURIComponent(commitSha)}?recursive=1`
+    );
+    const treeData = await treeRes.json();
+    if (treeData.truncated) throw new Error('Repository tree is too large for a single API listing.');
 
     const prefix = folder ? folder.replace(/\/+$/, '') + '/' : '';
-    const files = treeData.tree.filter(item => item.type === 'blob' && item.path.startsWith(prefix));
+    const files = (treeData.tree || []).filter(item => item.type === 'blob' && item.path.startsWith(prefix));
     if (!files.length) throw new Error('No files found in that folder.');
 
     const zip = new JSZip();
     let done = 0;
-    setStatus(`Found ${files.length} files. Downloading via CDN…`, 10);
+    setStatus(`Found ${files.length} files at ${commitSha.slice(0, 7)}. Downloading via GitHub API…`, 10);
 
-    for (let i = 0; i < files.length; i += concurrency) {
-      const batch = files.slice(i, i + concurrency);
+    for (let i = 0; i < files.length; i += CONCURRENCY) {
+      const batch = files.slice(i, i + CONCURRENCY);
       const results = await Promise.all(batch.map(async file => ({
         file,
-        data: await fetchFileWithRetry(owner, repo, branch, file.path)
+        data: await fetchBlobBySha(owner, repo, file)
       })));
       for (const { file, data } of results) {
         const rel = folder ? file.path.slice(prefix.length) : file.path;
@@ -206,10 +223,12 @@ async function downloadFolder() {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `${safeName}.zip`;
-    document.body.appendChild(a); a.click(); a.remove();
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 
-    setStatus(`Done! ${files.length} files saved to ${safeName}.zip`, 100, 'ok');
+    setStatus(`Done! ${files.length} files (${commitSha.slice(0, 7)}) saved to ${safeName}.zip`, 100, 'ok');
   } catch (err) {
     setStatus(err.message || 'Download failed.', null, 'err');
   } finally {
